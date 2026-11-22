@@ -257,6 +257,17 @@ export class HostRoom {
     });
   }
 
+  previewBattlePick(userId: string, seq: string, index: unknown) {
+    const seat = this.member(userId);
+    const pending = this.pub?.pending;
+    if (seat.ai_control || !pending || pending.lord !== seat.lord_id || pending.seq !== seq ||
+        pending.prompt.kind !== 'duel-pick' || typeof index !== 'number' || !Number.isInteger(index) ||
+        index < 0 || index >= pending.prompt.generalIds.length || pending.selectionIndex === index) return { ok: false };
+    pending.selectionIndex = index;
+    this.onUpdate({ ok: true, selectionPreview: { seq, index } });
+    return { ok: true };
+  }
+
   answer(userId: string, seq: string, value: unknown, opId: string | null) {
     return this.serial(async () => {
       if (!this.record || !this.pub) throw new RoomError('NO_GAME');

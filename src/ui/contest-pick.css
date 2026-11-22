@@ -1,0 +1,94 @@
+.dp-spectating { position: fixed; inset: 0 0 44px; z-index: 95; margin: auto; height: fit-content; max-height: calc(100dvh - 68px); }
+.dp-spectating .dp-roster tbody tr { cursor: default; }
+.dp-pick-caption {
+  display: inline-block;
+  margin: .65cqw 0 0;
+  padding: .35em .85em;
+  border-radius: .22em;
+  background: #241810e8;
+  color: #ffe6b5;
+  font-size: max(11px, 1.25cqw);
+}
+.dp-dialog:has([data-contest]) {
+  width: min(calc(100vw - 24px), calc((100dvh - 24px) * 1.77778), 1536px);
+}
+.dp-stage[data-contest] {
+  --dp-ink: #ffe9bd;
+  --dp-rule: #dfc09855;
+  --dp-hover: #f0c89142;
+  --dp-header: #311b13;
+  aspect-ratio: 16 / 9;
+}
+.dp-stage[data-contest=formation] {
+  --dp-ink: #142e24;
+  --dp-rule: #264f4866;
+  --dp-hover: #33736437;
+  --dp-header: #c3d7b9;
+}
+.dp-stage[data-contest] .dp-title { inset: 5% auto auto 7%; text-align: left; }
+.dp-stage[data-contest] .dp-roster {
+  inset: var(--dp-board-y) auto auto var(--dp-board-x);
+  width: var(--dp-board-w);
+  height: var(--dp-board-h);
+  display: flex;
+  flex-direction: column;
+}
+.dp-stage[data-contest] .dp-roster h3 {
+  position: static;
+  flex: 0 0 13%;
+  display: grid;
+  place-items: center;
+  color: var(--dp-ink);
+  text-shadow: none;
+}
+.dp-stage[data-contest] .dp-table-area { clip-path: none; }
+.dp-stage[data-contest] .dp-roster :is(td,button,th) { color: var(--dp-ink); }
+.dp-stage[data-contest] .dp-roster thead [aria-sort] button { color: var(--dp-ink); font-weight: 700; }
+.dp-stage[data-contest] .dp-roster thead th { height: 2.65cqw; background: var(--dp-header); border-color: var(--dp-rule); }
+.dp-stage[data-contest] .dp-roster tbody tr { height: 3.3cqw; background: transparent; }
+.dp-stage[data-contest] .dp-roster tbody tr:nth-child(even) { background: #160e101b; }
+.dp-stage[data-contest] .dp-roster tbody tr:is(:hover,.selected) { background: var(--dp-hover); }
+.dp-stage[data-contest] .dp-roster tbody tr:not(:last-child) > :is(th,td) { border-color: var(--dp-rule); }
+.dp-stage[data-contest] :is(.dp-name-col,.dp-life-col,.dp-passive-col) { width: 26%; }
+.dp-stage[data-contest] .dp-combat-col { width: 22%; }
+.dp-stage[data-contest] .dp-fighter-bay {
+  inset: auto auto calc(100% - var(--dp-stage-y)) calc(var(--dp-stage-x) - 15.5%);
+  width: 31%;
+  height: var(--dp-stage-h);
+}
+.dp-stage[data-contest] .dp-fighter-bay h3 { display: none; }
+.dp-stage[data-contest] .dp-fighter { inset: auto 0 0; width: 100%; height: 100%; }
+.dp-stage[data-contest] .dp-foot-shadow { bottom: -2.5%; }
+.dp-stage[data-contest] .dp-strike {
+  --dp-prop-floor: 3.8%;
+  --dp-action-y: 71.5%;
+  --dp-action-color: #dbc098;
+  top: auto;
+  bottom: var(--dp-prop-floor);
+  left: var(--dp-stage-x);
+  width: 25%;
+  aspect-ratio: 420 / 360;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 .3cqw .45cqw #180d0ab0);
+}
+.dp-stage[data-contest] .dp-strike:disabled:not(.playing) { filter: brightness(.78) saturate(.76) drop-shadow(0 .3cqw .45cqw #180d0ab0); }
+.dp-stage[data-contest] .dp-strike:not(:disabled):not(.playing):hover { filter: brightness(1.15) drop-shadow(0 .3cqw .45cqw #180d0ab0); }
+.dp-stage[data-contest] .dp-strike::before { display: none; }
+.dp-contest-motion { display: block; width: 100%; height: 100%; pointer-events: none; }
+.dp-stage[data-contest] .dp-strike-label { top: var(--dp-action-y); color: var(--dp-action-color); text-shadow: 0 1px #1d100a; font-size: 1.72cqw; }
+.dp-stage[data-contest=forging] .dp-strike { --dp-action-y: 73.3%; --dp-action-color: #bfa584; }
+.dp-stage[data-contest=talisman] .dp-strike { --dp-prop-floor: 6%; --dp-action-y: 81%; --dp-action-color: #683322; width: 23.5%; left: 50%; }
+.dp-stage[data-contest=talisman] .dp-strike-label {
+  left: 50.5%;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  transform: translate(-50%,-50%) perspective(115px) rotateX(19deg);
+  mix-blend-mode: multiply;
+  text-shadow: none;
+}
+.dp-stage[data-contest=formation] .dp-strike { --dp-prop-floor: 2.2%; --dp-action-y: 81%; --dp-action-color: #fff; }
+.dp-stage[data-contest=formation] .dp-strike-label { transform: translate(-50%,-50%) perspective(96px) rotateX(56deg); }
+@media (max-width: 900px) {
+  .dp-dialog:has([data-contest]) { width: calc(100vw - 24px); }
+  .dp-dialog .dp-stage[data-contest] { min-width: 680px; }
+}

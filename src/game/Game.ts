@@ -17,6 +17,8 @@ import { LORDS, LORD_IDS, ownerCss, ownerName } from '../faction/Faction';
 import { canAttemptBreak } from '../systems/GeneralSystem';
 import { GameUI, type ActionButton, type PartyIcon } from '../ui/GameUI';
 import { Dialog } from '../ui/Dialog';
+import { CityArrivalView } from '../ui/CityArrivalView';
+import { DuelPickView } from '../ui/DuelPickView';
 import { portraitUrl, preloadArt,prepareArtPack } from '../ui/Icons';
 import { itemDisabledReason, itemUsers, itemGeneralTargets, itemLordTargets, itemCityTargets, ITEM_ELEMENTS, resolveItemTarget, type DirectItemTarget } from '../systems/DirectItems';
 import { canUse, requirement } from '../systems/ItemSystem';
@@ -43,7 +45,7 @@ import { generalHoverInfo, generalHoverTable, itemTargetFocus, itemUserFocus, re
 import { bindPassiveState } from '../data/passives';
 import { Engine } from '../engine/Engine';
 import { clearSoloSave, loadSoloSave, writeSoloSave } from './SoloSave';
-import { previewAt, type PrerollAction, type Prompt, type RosterAction } from '../engine/prompts';
+import { previewAt, type DuelPickPrompt, type PrerollAction, type Prompt, type RosterAction } from '../engine/prompts';
 import type { EngineView, LogKind, ViewEvent } from '../engine/view';
 import type { DuelSnapshot } from '../engine/snapshots';
 import type { Side } from '../systems/BattleSystem';
@@ -67,6 +69,9 @@ export class Game {
   private relicMap = new RelicMap(()=>this.answer({type:'roll'}));
   private ui: GameUI;
   private dialog: Dialog;
+  private cityArrival: CityArrivalView;
+  private duelPick: DuelPickView;
+  private watchedPick: string | null = null;
   private generalsView: GeneralsView;
   private inspectRoster: GeneralsView;
   private battleView: BattleView;
@@ -109,6 +114,8 @@ export class Game {
     this.world = new World(this.sm.scene, this.sm.animator,()=>{this.sm.renderer.shadowMap.needsUpdate=true;});
     this.ui = new GameUI(uiRoot);
     this.dialog = new Dialog(uiRoot);
+    this.cityArrival = new CityArrivalView(uiRoot);
+    this.duelPick = new DuelPickView(uiRoot);
     this.generalsView = new GeneralsView(uiRoot);
     this.inspectRoster = new GeneralsView(uiRoot);
     this.battleView = new BattleView(uiRoot);
@@ -295,6 +302,9 @@ export class Game {
     this.ui.setMusicVolume(0);
     this.shop.close();
     this.training.close();
+    this.cityArrival.close();
+    this.watchedPick = null;
+    this.duelPick.close();
     this.casino.close();
     this.battleView.closeAll();
     this.generalsView.close();
@@ -390,8 +400,26 @@ export class Game {
   }
 
   /** 伺服器要本機玩家回答的抉擇 */
-  answerRemote(lord: LordId, prompt: Prompt): Promise<unknown> {
-    return this.promptUI(lord, prompt);
+  answerRemote(lord: LordId, prompt: Prompt, onSelection?: (index: number) => void): Promise<unknown> {
+    return this.promptUI(lord, prompt, onSelection);
+  }
+
+  watchBattlePick(lord: LordId, prompt: DuelPickPrompt, seq: string, selection?: number) {
+    if (this.watchedPick !== seq) {
+      this.watchedPick = seq;
+      void this.duelPick.ask(this.state.generals, prompt, { readonly: true, caption: `${LORDS[lord].name}正在選將` });
+    }
+    if (selection !== undefined) this.duelPick.showSelection(selection);
+  }
+
+  clearBattlePick() {
+    if (this.watchedPick === null) return;
+    this.watchedPick = null;
+    this.duelPick.close();
+  }
+
+  updateWatchedBattlePick(seq: string, index: number) {
+    if (this.watchedPick === seq) this.duelPick.showSelection(index);
   }
 
   /** 取消正在等待的抉擇（例如伺服器已由電腦代打） */
@@ -402,6 +430,9 @@ export class Game {
     }
     this.shop.close();
     this.training.close();
+    this.cityArrival.close();
+    this.watchedPick = null;
+    this.duelPick.close();
     this.casino.close();
     this.dialog.close();
     this.generalsView.close();
@@ -499,6 +530,15 @@ export class Game {
         if (this.auto) return;
         await this.ui.showReport(`${LORDS[lord].name}・第 ${round} 輪行動結果`, LORDS[lord].css, lines, Math.min(6000, 2000 + lines.length * 600) / this.speed);
       },
+      battlePick: async (lord, prompt, index, automatic) => {
+        if (!involved(lord, prompt.opponent) || (!automatic && lord === this.me)) return;
+        this.clearBattlePick();
+        await this.duelPick.ask(this.state.generals, prompt, {
+          readonly: true,
+          caption: `${LORDS[lord].name}${automatic ? '・電腦選將' : '已確認出戰'}`,
+          replay: { index, automatic },
+        });
+      },
       contest: async (r, a, aLord, b, bLord) => {
         if (!involved(aLord, bLord)) return;
         await this.battleView.showContest(r, general(a), aLord, general(b), bLord, aLord === this.me ? 'a' : 'b');
@@ -563,12 +603,19 @@ export class Game {
   // ───────────────────────── 抉擇介面 ─────────────────────────
 
   /** 顯示抉擇並回傳玩家的回答（單機由引擎呼叫；多人由伺服器的待答抉擇呼叫） */
-  private promptUI(lord: LordId, p: Prompt): Promise<unknown> {
+  private promptUI(lord: LordId, p: Prompt, onSelection?: (index: number) => void): Promise<unknown> {
     if (p.kind !== 'shop') this.shop.close();
     if (p.kind !== 'training') this.training.close();
+    this.cityArrival.close();
+    this.watchedPick = null;
+    this.duelPick.close();
     switch (p.kind) {
       case 'training': return this.training.ask(this.state.lords[lord], p.visit, p.generals, p.phase);
       case 'choose':
+        if (p.cityArrival) {
+          const city = this.state.cities[p.cityArrival.cityId];
+          if (city && city.owner !== 'neutral') return this.cityArrival.ask(this.state, this.state.lords[lord], city, p.cityArrival, p.choices);
+        }
         return this.dialog.choose(p.title, p.text, p.choices.map((c, i) => ({ ...c, value: i })), p.cancel, p.icon);
       case 'pickMany':
         return this.dialog.pickMany(p.title, p.text, p.choices.map((c, i) => ({ ...c, value: i })), p.min, p.max, p.confirm, p.buttonsOnly);
@@ -584,6 +631,8 @@ export class Game {
         return this.casino.bet(this.state.lords[lord]);
       case 'bid':
         return this.bidUI(this.state.lords[lord], p.lot);
+      case 'duel-pick':
+        return this.duelPick.ask(this.state.generals, p, { onSelect: onSelection });
       case 'duel': {
         if (!this.battleView.duelActive) this.battleView.duelOpen(p.duel, { a: this.state.generals[p.duel.a.generalId], b: this.state.generals[p.duel.b.generalId] }, '⚔️ 擂台戰', p.side);
         this.itemDuel=p;this.itemSending=false;this.selectedItem=null;

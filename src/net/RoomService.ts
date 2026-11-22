@@ -19,7 +19,7 @@ export function withTiles(state: GameState): GameState {
 
 /** 房主傳給玩家的訊息、玩家送給房主的請求 */
 type Op = 'join' | 'leave' | 'ready' | 'lord' | 'rounds' | 'addAi' | 'removeAi' | 'heartbeat' | 'room' | 'game' | 'events'
-  | 'start' | 'answer' | 'continue' | 'takeover' | 'reclaim';
+  | 'start' | 'answer' | 'continue' | 'takeover' | 'reclaim' | 'previewBattlePick';
 type Args = Record<string, unknown>;
 type Msg =
   | { t: 'req'; id: number; op: Op; args: Args }
@@ -194,7 +194,7 @@ export class RoomService {
   }
 
   /** 對局操作：由房主（權威端）執行 */
-  async game(action: 'start' | 'answer' | 'continue' | 'takeover' | 'reclaim', _r: string, extra: Args = {}) {
+  async game(action: 'start' | 'answer' | 'continue' | 'takeover' | 'reclaim' | 'previewBattlePick', _r: string, extra: Args = {}) {
     const res = await this.call<GameResponse>(action, extra);
     if (res?.state) withTiles(res.state);
     return res;
@@ -258,6 +258,7 @@ export class RoomService {
       case 'events': return h.getEvents(Number(a.after) || 0);
       case 'start': return h.start(userId);
       case 'answer': return h.answer(userId, String(a.seq), a.answer, (a.opId as string) ?? null);
+      case 'previewBattlePick': return h.previewBattlePick(userId, String(a.seq), a.index);
       case 'continue': return h.continue();
       case 'takeover': return h.takeover(userId, a.lord as LordId);
       case 'reclaim': return h.reclaim(userId);

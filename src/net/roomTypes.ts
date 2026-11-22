@@ -29,7 +29,7 @@ export interface Member {
 export interface GamePublic {
   version: number;
   state: GameState;
-  pending: { lord: LordId; seq: string; prompt: Prompt } | null;
+  pending: { lord: LordId; seq: string; prompt: Prompt; selectionIndex?: number } | null;
   over: boolean;
   paused: boolean;
 }
@@ -49,6 +49,7 @@ export interface GameResponse {
   over?: boolean;
   paused?: boolean;
   events?: ViewEvent[];
+  selectionPreview?: { seq: string; index: number };
 }
 
 /** 超過這段時間沒有心跳就視為離線 */

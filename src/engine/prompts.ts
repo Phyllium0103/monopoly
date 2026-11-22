@@ -18,6 +18,20 @@ export interface ChoiceSpec {
   icon?: string;
 }
 
+export interface CityArrivalPrompt {
+  cityId: string;
+  fee: number;
+  actions: Record<'duel' | 'contest' | 'siege' | 'pay', number>;
+}
+
+export interface DuelPickPrompt {
+  kind: 'duel-pick';
+  battle: 'duel' | import('../game/types').CraftStat;
+  side: 'attacker' | 'defender';
+  opponent: LordId;
+  generalIds: string[];
+}
+
 export interface ShopPromptData {
   shopKind: ShopKind;
   offers: Offer[];
@@ -41,7 +55,7 @@ export interface WeaponUpgradeNotice {
 
 export type Prompt =
   | { kind: 'training'; phase:'assign'|'result'; visit: import('../systems/TrainingSystem').TrainingVisit; generals: import('../game/types').General[] }
-  | { kind: 'choose'; title: string; text: string; icon: string; cancel: string | null; choices: ChoiceSpec[] }
+  | { kind: 'choose'; title: string; text: string; icon: string; cancel: string | null; choices: ChoiceSpec[]; cityArrival?: CityArrivalPrompt }
   | { kind: 'pickMany'; title: string; text: string; confirm: string; min: number; max: number; choices: ChoiceSpec[]; buttonsOnly?: boolean }
   | {
       kind: 'slider'; title: string; text: string; icon: string; min: number; max: number; step: number;
@@ -56,6 +70,7 @@ export type Prompt =
   | { kind: 'shop'; shop: ShopPromptData }
   | { kind: 'casino' }
   | { kind: 'bid'; lot: { label: string; sub: string; price: number } }
+  | DuelPickPrompt
   | { kind: 'duel'; side: 'a' | 'b'; duel: DuelSnapshot }
   /** 在地圖上點一格；allowCasino 為 false 時不能選乾坤骰閣 */
   | { kind: 'tile'; allowCasino: boolean }
@@ -117,6 +132,7 @@ export function defaultAnswer(p: Prompt): unknown {
     case 'training': return { type: 'leave' };
     case 'casino': return null;
     case 'bid': return 0;
+    case 'duel-pick': return null;
     case 'duel': return 'attack' satisfies DuelAction;
     case 'tile': return null;
     case 'roster': return { type: 'close' } satisfies RosterAction;
@@ -138,8 +154,8 @@ export type Sender = (lord: LordId, prompt: Prompt) => Promise<unknown>;
 export class Ask {
   constructor(private lord: LordId, private send: Sender) {}
 
-  async choose<T>(title: string, text: string, choices: Choice<T>[], cancel: string | null = '取消', icon = ''): Promise<T | null> {
-    const a = await this.send(this.lord, { kind: 'choose', title, text, icon, cancel, choices: choices.map(spec) });
+  async choose<T>(title: string, text: string, choices: Choice<T>[], cancel: string | null = '取消', icon = '', cityArrival?: CityArrivalPrompt): Promise<T | null> {
+    const a = await this.send(this.lord, { kind: 'choose', title, text, icon, cancel, choices: choices.map(spec), ...(cityArrival && { cityArrival }) });
     const c = typeof a === 'number' ? choices[a] : undefined;
     return c && !c.disabled ? c.value : null;
   }

@@ -55,7 +55,7 @@ const engineFor=state=>new Engine(state,{view:new RecordingView(),send:async()=>
   Object.assign(session,{version:1,endShown:false,svc:{fetchGame:async()=>null}});
   await assert.rejects(()=>session.playRow({version:2,events:[{t:'gameOver',a:['結果']}]},null),/最終結算/);assert.equal(session.version,1);assert.equal(session.endShown,false);
   let reconnectReason;
-  Object.assign(session,{members:[],game:{syncOnlineState(){},setWaiting(){},view:{gameOver:async reason=>{reconnectReason=reason;}}},updateBar(){}});
+  Object.assign(session,{members:[],game:{syncOnlineState(){},setWaiting(){},clearBattlePick(){},view:{gameOver:async reason=>{reconnectReason=reason;}}},updateBar(){}});
   session.handlePublic(pub);assert.equal(reconnectReason,latest.endReason);
   console.log('PASS online terminal snapshot precedes gameOver even without supplied snapshot');
 })().catch(e=>{console.error(e);process.exitCode=1;});

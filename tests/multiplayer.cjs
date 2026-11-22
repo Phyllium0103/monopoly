@@ -57,6 +57,7 @@ function bot(rand, state, pending) {
     }
     case 'casino': return rand() < 0.5 ? 100 : null;
     case 'bid': return rand() < 0.5 ? 0 : 1000;
+    case 'duel-pick': return 0;
     case 'duel': return pick(['attack', 'attack', 'skill', 'item']);
     case 'tile': return Math.floor(rand() * state.tiles.length);
     case 'roster': {

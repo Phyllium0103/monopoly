@@ -52,6 +52,7 @@ export class OnlineSession {
   private queue: Promise<void> = Promise.resolve();
   private pub: GamePublic | null = null;
   private promptSeq: string | null = null;
+  private lastSelectionPreview: GameResponse['selectionPreview'];
   private endShown = false;
   private continuing = false;
 
@@ -225,6 +226,7 @@ export class OnlineSession {
     this.pub = null;
     this.version = 0;
     this.promptSeq = null;
+    this.lastSelectionPreview = undefined;
     this.phase = 'menu';
     save(ROOM_KEY, null);
     this.lobby.hideBar();
@@ -257,7 +259,10 @@ export class OnlineSession {
       this.updateBar();
     }, (update) => {
       // 房主直接推送的新狀態：與自己送出回答後的回應用同一套方式套用（重複的版本會略過）
-      if (!update.state) this.catchUp();
+      if (update.selectionPreview) {
+        this.lastSelectionPreview = update.selectionPreview;
+        this.game.updateWatchedBattlePick(update.selectionPreview.seq, update.selectionPreview.index);
+      } else if (!update.state) this.catchUp();
       else this.applyResponse(update);
     });
     // 房主剛按開始時，遊戲資料可能還在建立中
@@ -371,24 +376,39 @@ export class OnlineSession {
     const me = this.me;
     const myLord = me?.lord_id;
     if (pub.over) {
+      this.game.clearBattlePick();
       this.game.setWaiting('對局已結束');
       if (!this.endShown) {
         this.endShown = true;
         void this.game.view.gameOver(pub.state.endReason ?? '對局已結束');
       }
     } else if (pub.pending && pub.pending.lord === myLord && !me?.ai_control) {
+      this.game.clearBattlePick();
       this.game.setWaiting(null);
       if (this.promptSeq !== pub.pending.seq) void this.ask(pub.pending);
     } else {
-      if (this.promptSeq && this.promptSeq !== pub.pending?.seq) {
+      if (this.promptSeq) {
         // 原本在等自己回答，但已由其他方式結束（例如交由電腦代打）
         this.promptSeq = null;
         this.game.cancelPrompt();
       }
+      this.watchOpponentPick();
       this.game.setWaiting(this.waitingText());
       if (pub.paused && !pub.pending) void this.continueGame();
     }
     this.updateBar();
+  }
+
+  private watchOpponentPick() {
+    const pending = this.pub?.pending;
+    const me = this.me;
+    if (this.pub?.over || !pending || pending.prompt.kind !== 'duel-pick' ||
+        me?.ai_control || pending.prompt.opponent !== me?.lord_id) {
+      this.game.clearBattlePick();
+      return;
+    }
+    const preview = this.lastSelectionPreview;
+    this.game.watchBattlePick(pending.lord, pending.prompt, pending.seq, preview?.seq === pending.seq ? preview.index : pending.selectionIndex);
   }
 
   private waitingText(): string {
@@ -418,7 +438,10 @@ export class OnlineSession {
   /** 顯示輪到自己的抉擇，回答後送回權威端 */
   private async ask(pending: NonNullable<GamePublic['pending']>) {
     this.promptSeq = pending.seq;
-    const value = await this.game.answerRemote(pending.lord, pending.prompt);
+    const value = await this.game.answerRemote(pending.lord, pending.prompt, index => {
+      if (this.promptSeq !== pending.seq || !this.roomId) return;
+      void this.svc!.game('previewBattlePick', this.roomId, { seq: pending.seq, index }).catch(() => {});
+    });
     if (this.promptSeq !== pending.seq || !this.roomId) return;
     const opId = newOpId();
     this.game.setWaiting('伺服器處理中……');

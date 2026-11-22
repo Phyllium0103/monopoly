@@ -3,7 +3,7 @@ import type { ContestResult, DuelEvent, SiegeResult } from '../systems/BattleSys
 import type { TribulationResult } from '../systems/GeneralSystem';
 import type { CasinoResult } from '../systems/CasinoSystem';
 import type { DuelSnapshot } from './snapshots';
-import type { WeaponUpgradeNotice } from './prompts';
+import type { DuelPickPrompt, WeaponUpgradeNotice } from './prompts';
 
 export type LogKind = 'info' | 'good' | 'bad' | 'ai' | 'turn';
 
@@ -40,6 +40,7 @@ export interface EngineView {
   beginReport(lord: LordId): void;
   restartReport(lord: LordId): void;
   endReport(lord: LordId, round: number): Promise<void>;
+  battlePick(lord: LordId, prompt: DuelPickPrompt, index: number, automatic: boolean): Promise<void>;
   contest(r: ContestResult, aGeneral: string, aLord: LordId, bGeneral: string, bLord: LordId): Promise<void>;
   siege(r: SiegeResult, team: string[], attacker: LordId, cityId: string, defenders: string[], defender: LordId): Promise<void>;
   tribulation(generalId: string, owner: LordId, r: TribulationResult, startHp: number, startMax: number): Promise<void>;
@@ -82,6 +83,7 @@ export class RecordingView implements EngineView {
   beginReport(...a: Parameters<EngineView['beginReport']>) { this.push({ t: 'beginReport', a }); }
   restartReport(...a: Parameters<EngineView['restartReport']>) { this.push({ t: 'restartReport', a }); }
   async endReport(...a: Parameters<EngineView['endReport']>) { this.push({ t: 'endReport', a }); }
+  async battlePick(...a: Parameters<EngineView['battlePick']>) { this.push({ t: 'battlePick', a }); }
   async contest(...a: Parameters<EngineView['contest']>) { this.push({ t: 'contest', a }); }
   async siege(...a: Parameters<EngineView['siege']>) { this.push({ t: 'siege', a }); }
   async tribulation(...a: Parameters<EngineView['tribulation']>) { this.push({ t: 'tribulation', a }); }

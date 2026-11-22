@@ -45,6 +45,7 @@ function bot(rand, state, pending) {
     case 'training': return { type: 'leave' };
     case 'casino': return null;
     case 'bid': return 0;
+    case 'duel-pick': return 0;
     case 'duel': return 'attack';
     case 'tile': return Math.floor(rand() * state.tiles.length);
     case 'roster': return { type: 'close' };

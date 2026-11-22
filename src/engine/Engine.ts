@@ -40,7 +40,7 @@ import { aiRecruitmentAmount, aiDefender, aiEnemyCity, aiManageSect, aiOccupy, a
 import { enterFork, nextMovementTile, wheelDirection } from '../systems/MovementSystem';
 import { rollRoadEvent } from '../systems/RoadEvents';
 import { EVENT_INTERVAL, IMMORTAL_INTERVAL, TOURNAMENT_INTERVAL, eventDef, aiBid, applyWorldEvent, auctionLot, banditToll, pickWorldEvent, resolveAuction, tickWorldEvents } from '../systems/EventSystem';
-import { Ask, type DuelAction, type PrerollAction, type Prompt, type RosterAction, type Sender, type ShopAction } from './prompts';
+import { Ask, type DuelAction, type DuelPickPrompt, type PrerollAction, type Prompt, type RosterAction, type Sender, type ShopAction } from './prompts';
 import type { EngineView } from './view';
 import { duelSnapshot } from './snapshots';
 import { academyAt, beginTraining, trainBatch, trainingGenerals, TRAINING_COURSES, type AcademyKind, type TrainingAssignment } from '../systems/TrainingSystem';
@@ -788,34 +788,36 @@ export class Engine {
     const noGen = '沒有可出戰的隨行武將';
     const noDuel = `沒有血量達 ${Math.round(SURRENDER_HP * 100)}% 以上的隨行武將`;
     const choices: Choice<BattleKind | 'pay'>[] = [
-      { label: '💰 繳納過路費', sub: `支付 ${fmtStones(fee)} 後離開`, value: 'pay' },
-      { label: '⚔️ 擂台戰（固定開放）', sub: `雙方各派一將單挑，能量滿可施放功法。血量低於 ${Math.round(WOUNDED_HP * 100)}% 減傷 ${Math.round(WOUNDED_REDUCE * 100)}%，低於 ${Math.round(SURRENDER_HP * 100)}% 認輸；被一擊打到歸零則戰死`, value: 'duel', disabled: !fighters.length, reason: free.length ? noDuel : noGen },
+      { label: '繳費', sub: `支付 ${fmtStones(fee)} 後離開`, value: 'pay' },
+      { label: '單挑', sub: `雙方各派一將單挑，能量滿可施放功法。血量低於 ${Math.round(WOUNDED_HP * 100)}% 減傷 ${Math.round(WOUNDED_REDUCE * 100)}%，低於 ${Math.round(SURRENDER_HP * 100)}% 認輸；被一擊打到歸零則戰死`, value: 'duel', disabled: !fighters.length, reason: free.length ? noDuel : noGen },
       ...CRAFTS.map((s) => ({
-        label: `🔥 ${STAT_NAMES[s]}比試${city.contest === s ? '（本城指定）' : ''}`,
+        label: `${STAT_NAMES[s]}比試`,
         sub: `比拼${STAT_NAMES[s]}，我方最高 ${Math.max(0, ...free.map((g) => craft(g, s)))}｜雙方各出 ${CONTEST_SOLDIERS} 兵，敗方全滅`,
         value: s as BattleKind,
         disabled: city.contest !== s || !free.length || lord.soldiers < CONTEST_SOLDIERS,
         reason: city.contest !== s ? `本城指定比試為【${STAT_NAMES[city.contest]}】` : !free.length ? noGen : `需 ${CONTEST_SOLDIERS} 兵維持秩序`,
       })),
       {
-        label: '🏯 攻城戰',
+        label: '攻城',
         sub: `最多三將 + 未派遣的 ${lord.soldiers} 兵；勝則奪城，敗則士兵全滅｜我方約 ${siegeAttack(lord, [...free].sort((a, b) => attack(b) - attack(a)).slice(0, 3))} vs 守方約 ${garrisonPower(this.state, city)}`,
         value: 'siege',
         disabled: !siegeAllowed(this.state.round) || !free.length || lord.soldiers <= 0,
         reason: !siegeAllowed(this.state.round) ? `前 ${SIEGE_START_ROUND - 1} 輪不能攻城，第 ${SIEGE_START_ROUND} 輪起開放` : !free.length ? noGen : '沒有士兵',
       },
     ];
+    const index = (value: BattleKind | 'pay') => choices.findIndex((choice) => choice.value === value);
     const kind = await this.dlg(lord).choose(
       `踏入${owner}的${city.name}`,
       facts([
         ['過路費', `<b>${fmtStones(fee)}</b>（戰敗付雙倍 ${fmtStones(fee * 2)}）`],
         ['守軍', `${city.garrisonSoldiers} 名`],
         ...(guards.length ? guards.map((g) => ['駐將', `<b>${g.name}</b> ${realmTag(g.realm)}${aptTag(g)} 戰力 <b>${power(g)}</b>・武力 ${attack(g)}・防禦 ${defense(g)}`] as [string, string]) : [['駐將', '無'] as [string, string]]),
-        ...(fee * 2 > lord.stones ? [['⚠️ 警告', '雙倍過路費超過你持有的靈石，戰敗將先變賣城池，再不夠則隨行武將離開抵債，只剩主公一人時破產！', 'warn'] as [string, string, 'warn']] : []),
+        ...(fee * 2 > lord.stones ? [['警告', '雙倍過路費超過你持有的靈石，戰敗將先變賣城池，再不夠則隨行武將離開抵債，只剩主公一人時破產！', 'warn'] as [string, string, 'warn']] : []),
       ]) + '選擇繳費，或發起戰鬥：',
       choices,
       null,
-      '⚔️',
+      '',
+      { cityId: city.id, fee, actions: { duel: index('duel'), contest: index(city.contest), siege: index('siege'), pay: index('pay') } },
     );
     return { kind: kind ?? 'pay', generals: [] };
   }
@@ -828,18 +830,15 @@ export class Engine {
     const involved = this.human(attacker) || this.human(defender);
     if (kind === 'siege') return this.runSiege(attacker, city, preset);
 
-    // 攻方武將
-    let atkGen: General | null = preset[0] ?? null;
-    if (this.human(attacker)) {
-      const pool = freeGenerals(this.state, attacker.id).filter((g) => kind !== 'duel' || canDuel(g));
-      if (!pool.length) return false;
-      atkGen = await this.pickGeneral(attacker, `派誰出戰${BATTLE_NAMES[kind]}？`, pool, kind, true);
-      if (!atkGen) return null;
-    }
-    if (!atkGen) return false;
+    const attackers = freeGenerals(this.state, attacker.id);
+    const attacking = this.human(attacker);
+    if (kind === 'duel' ? !attackers.some(canDuel) : !attackers.length) return false;
+    const atkGen = await this.pickBattleGeneral(attacker, defender, attackers, kind, 'attacker', preset[0]);
+    if (!atkGen) return attacking ? null : false;
 
     // 擂台與技藝比試：守方可保留城池而退讓，攻方不提供脫逃。
-    const defensePool = defenderPool(this.state, city).filter(g => kind !== 'duel' || canDuel(g));
+    const defenders = defenderPool(this.state, city);
+    const defensePool = kind === 'duel' ? defenders.filter(canDuel) : defenders;
     const best = [...defensePool].sort((a, b) => kind === 'duel' ? power(b) - power(a) : craft(b, kind as CraftStat) - craft(a, kind as CraftStat))[0];
     const attackScore = kind === 'duel' ? power(atkGen) : craft(atkGen, kind as CraftStat);
     const defenseScore = best ? (kind === 'duel' ? power(best) : craft(best, kind as CraftStat)) : 0;
@@ -853,13 +852,13 @@ export class Engine {
         [
           { label: '迎戰・選擇應戰武將', value: 'fight', sub: defensePool.map(g => `<b class="gb-name">${g.name}</b>${generalBrief(g, statCells([['戰力', power(g)], ['武力', attack(g)], ['防禦', defense(g)]]) + vitalBars(g), { passive: false })}`).join('') || '沒有可應戰武將，將不戰而敗' },
           { label: '臨陣脫逃', value: 'flee', sub: `保留${city.name}，${Math.floor(city.garrisonSoldiers / 4)} 名守軍倒戈；每名駐將各有 50% 心魔風險` },
-        ], null, '⚔️',
+        ], null,
       );
       flee = decision === 'flee';
       if (flee) break;
       // 選擇應戰武將；按「返回」回到迎戰／脫逃的選擇
       if (!defensePool.length) { defPicked = true; break; }
-      const picked = await this.pickGeneral(defender, `${LORDS[attacker.id].name}的${atkGen.name}挑戰${city.name}【${BATTLE_NAMES[kind]}】，派誰應戰？`, defensePool, kind, true, '返回');
+      const picked = await this.pickBattleGeneral(defender, attacker, defenders, kind, 'defender', aiDefender(this.state, city, kind) ?? undefined);
       if (picked) { defGen = picked; defPicked = true; break; }
       // 斷線代打時直接派最強的守將，避免卡在這裡
       if (this.ports.isAuto(defender.id)) { defPicked = false; break; }
@@ -878,7 +877,10 @@ export class Engine {
     }
 
     // 守方武將（玩家已在上面選好）
-    if (!defPicked) defGen = aiDefender(this.state, city, kind);
+    if (!defPicked) {
+      const auto = aiDefender(this.state, city, kind);
+      if (auto) defGen = await this.pickBattleGeneral(defender, attacker, defenders, kind, 'defender', auto);
+    }
     if (!defGen) {
       this.view.log(`${city.name}無人應戰，${atkGen.name}不戰而勝。`, 'info');
       return true;
@@ -1101,25 +1103,19 @@ export class Engine {
     return true;
   }
 
-  private pickGeneral(lord: Lord, title: string, pool: General[], kind: BattleKind, cancelable = true, cancelLabel = '取消'): Promise<General | null> {
-    const risky = (g: General) => (kind === 'duel' && g.isLord ? '・⚠️主公戰死即敗北' : '') + (kind === 'duel' && g.hp < maxHp(g) * WOUNDED_HP ? '・⚠️血量偏低，易戰死' : '');
-    const stat = kind === 'duel' || kind === 'siege' ? null : (kind as CraftStat);
-    return this.dlg(lord).choose(
-      title,
-      '',
-      // 只列與這場比試有關的數值（含被動）；技藝比試依該能力值由高到低，擂台依戰力
-      [...pool].sort((x, y) => (stat ? craft(y, stat) - craft(x, stat) : power(y) - power(x))).map((g) => ({
-        label: g.name, icon: portraitUrl(g),
-        sub: stat
-          ? generalBrief(g, statCells([[STAT_NAMES[stat], craft(g, stat)], ['體力', `${g.stamina}/${maxStamina(g)}`]]))
-          : kind === 'duel'
-            ? generalBlock(g, { note: [g.technique ? `功法：${g.technique.name}` : '', risky(g).replace(/^・/, '')].filter(Boolean).join('・') })
-            : generalBrief(g, statCells([['戰力', power(g)], ['武力', attack(g)]])),
-        value: g,
-        color: originCss(g.origin),
-      })),
-      cancelable ? cancelLabel : null,
-    );
+  private async pickBattleGeneral(lord: Lord, opponent: Lord, pool: General[], battle: DuelPickPrompt['battle'], side: DuelPickPrompt['side'], preset?: General): Promise<General | null> {
+    const eligible = (g: General) => battle !== 'duel' || canDuel(g);
+    const score = (g: General) => battle === 'duel' ? power(g) : craft(g, battle);
+    const ordered = [...pool].sort((a, b) => Number(eligible(b)) - Number(eligible(a)) || score(b) - score(a));
+    const prompt: DuelPickPrompt = { kind: 'duel-pick', battle, side, opponent: opponent.id, generalIds: ordered.map(g => g.id) };
+    const answer = this.human(lord) ? await this.ask(lord, prompt) : null;
+    const automatic = !this.human(lord);
+    const index = automatic
+      ? ordered.findIndex(g => eligible(g) && (!preset || preset.id === g.id))
+      : typeof answer === 'number' && Number.isInteger(answer) ? answer : -1;
+    if (!ordered[index] || !eligible(ordered[index])) return null;
+    if (!automatic || this.human(opponent)) await this.view.battlePick(lord.id, prompt, index, automatic);
+    return ordered[index];
   }
 
   /** 戰鬥中使用物品：選物品 → 選使用的武將 → 生效 */

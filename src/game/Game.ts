@@ -26,6 +26,8 @@ import type { ItemDockChoice } from '../ui/ItemDock';
 import { ELEMENT_NAMES, itemName } from '../data/items';
 import { GeneralsView } from '../ui/GeneralsView';
 import { BattleView } from '../ui/BattleView';
+import { AlchemyView } from '../ui/AlchemyView';
+import { TalismanView } from '../ui/TalismanView.js';
 import { ShopPanel } from '../ui/ShopView';
 import { TrainingPanel } from '../ui/TrainingView';
 import { academyAt, ACADEMY_NAMES } from '../systems/TrainingSystem';
@@ -75,6 +77,8 @@ export class Game {
   private generalsView: GeneralsView;
   private inspectRoster: GeneralsView;
   private battleView: BattleView;
+  private alchemy: AlchemyView;
+  private talisman: TalismanView;
   private shop: ShopPanel;
   private training: TrainingPanel;
   private casino: CasinoPanel;
@@ -119,6 +123,8 @@ export class Game {
     this.generalsView = new GeneralsView(uiRoot);
     this.inspectRoster = new GeneralsView(uiRoot);
     this.battleView = new BattleView(uiRoot);
+    this.alchemy = new AlchemyView(uiRoot);
+    this.talisman = new TalismanView(uiRoot);
     this.shop = new ShopPanel(this.dialog, g => this.inspectRoster.inspectionCard(this.state,this.state.lords[this.me],g));
     this.training = new TrainingPanel(this.dialog);
     this.casino = new CasinoPanel(this.dialog);
@@ -307,6 +313,8 @@ export class Game {
     this.duelPick.close();
     this.casino.close();
     this.battleView.closeAll();
+    this.alchemy.close();
+    this.talisman.close();
     this.generalsView.close();
     this.inspectRoster.close();
     this.dialog.close();
@@ -424,6 +432,8 @@ export class Game {
 
   /** 取消正在等待的抉擇（例如伺服器已由電腦代打） */
   cancelPrompt() {
+    this.alchemy.cancelInput();
+    this.talisman.cancelInput();
     if (this.active) {
       this.active = null;
       this.world.clearHighlights();
@@ -539,6 +549,16 @@ export class Game {
           replay: { index, automatic },
         });
       },
+      alchemyResult: async outcome => {
+        const { attacker, defender } = outcome.round;
+        if (!involved(attacker.lord, defender.lord)) return;
+        await this.alchemy.result(outcome, [general(defender.generalId), general(attacker.generalId)], attacker.lord === this.me ? 'a' : 'b');
+      },
+      talismanResult: async outcome => {
+        const { attacker, defender } = outcome.round;
+        if (!involved(attacker.lord, defender.lord)) return;
+        await this.talisman.result(outcome, [general(defender.generalId), general(attacker.generalId)], attacker.lord === this.me ? 'a' : 'b');
+      },
       contest: async (r, a, aLord, b, bLord) => {
         if (!involved(aLord, bLord)) return;
         await this.battleView.showContest(r, general(a), aLord, general(b), bLord, aLord === this.me ? 'a' : 'b');
@@ -580,6 +600,8 @@ export class Game {
         this.itemDuel = null;
         this.cancelPrompt();
         this.battleView.closeAll();
+        this.alchemy.close();
+        this.talisman.close();
         this.relicMap.hide();
         this.help.close();
         this.rankView.close();
@@ -631,6 +653,14 @@ export class Game {
         return this.casino.bet(this.state.lords[lord]);
       case 'bid':
         return this.bidUI(this.state.lords[lord], p.lot);
+      case 'alchemy': {
+        const { attacker, defender } = p.round;
+        return this.alchemy.ask(p, [this.state.generals[defender.generalId], this.state.generals[attacker.generalId]]);
+      }
+      case 'talisman': {
+        const { attacker, defender } = p.round;
+        return this.talisman.ask(p, [this.state.generals[defender.generalId], this.state.generals[attacker.generalId]]);
+      }
       case 'duel-pick':
         return this.duelPick.ask(this.state.generals, p, { onSelect: onSelection });
       case 'duel': {

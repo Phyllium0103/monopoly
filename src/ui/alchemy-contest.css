@@ -1,0 +1,477 @@
+.alchemy-screen { position: fixed; inset: 0; z-index: 180; pointer-events: auto; }
+.alchemy-screen {
+  color-scheme: dark;
+  font-family: "Folio WenKai", "Noto Serif TC", serif;
+  color: #f5e4ca;
+  background: #151313;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.alchemy-screen * { box-sizing: border-box; -webkit-user-select: none; user-select: none; }
+.alchemy-screen img { -webkit-user-drag: none; }
+.alchemy-screen [hidden] { display: none !important; }
+.alchemy-screen button { font: inherit; color: inherit; min-height: 36px; cursor: pointer; }
+.alchemy-screen button:hover:not(:disabled) { border-color: #ffdb8b; }
+.alchemy-screen button:disabled { cursor: default; opacity: .68; }
+.alchemy-screen :focus-visible { outline: 2px solid #ffe5ae; outline-offset: 4px; }
+.alchemy-screen .kiln-stage {
+  position: relative; isolation: isolate; display: grid; place-items: center; overflow: hidden;
+  width: 100%; height: 100dvh; background: #201b17 url("/art/alchemy-contest/rift.webp") center / cover no-repeat;
+}
+.alchemy-screen .arena-view { position: relative; width: min(100%, calc(100dvh * 1672 / 941)); container-type: inline-size; }
+.alchemy-screen .arena-background { display: block; width: 100%; height: auto; }
+.alchemy-screen .arena-hud { position: absolute; z-index: 3; top: 0; inset-inline: 2.3%; display: grid; grid-template-columns: 25% 27% 25%; justify-content: space-between; align-items: start; pointer-events: none; }
+.alchemy-screen .timer, .alchemy-screen .combat-plate { position: relative; container-type: inline-size; }
+.alchemy-screen .timer { display: grid; overflow: hidden; }
+.alchemy-screen .timer-plate, .alchemy-screen .combat-plate img { display: block; width: 100%; height: auto; }
+.alchemy-screen .timer-plate { margin-top: -26cqw; }
+.alchemy-screen .target, .alchemy-screen .clock, .alchemy-screen .combat-inscription { position: absolute; left: 50%; transform: translate(-50%, -50%); white-space: nowrap; }
+.alchemy-screen .target {
+  top: 16%; display: flex; align-items: center; gap: .18em; padding: 0 .2em;
+  color: #f5d6a5; font-size: 6.4cqw; line-height: 1;
+  text-shadow: 0 1px 1px #100b07, 0 1px 4px #100b07, 0 0 10px #100b07;
+}
+.alchemy-screen .target::before, .alchemy-screen .target::after { content: ''; width: 8cqw; height: 1px; background: linear-gradient(90deg, transparent, #e9b574); margin-inline: .1em; }
+.alchemy-screen .target::after { transform: scaleX(-1); }
+.alchemy-screen .target strong { color: #fff0c7; font-size: 1.25em; font-variant-numeric: tabular-nums; }
+.alchemy-screen .clock {
+  top: 67%; display: grid; place-items: center; width: 65%; min-height: 24cqw;
+  border-block: 1px solid #a8784b66; background: radial-gradient(ellipse, #3e2319b0, #120e0cd9 75%);
+  color: #ffd389; font-size: 16.6cqw;
+}
+.alchemy-screen .clock[data-reading="hidden"] { color: #ad9676; }
+.alchemy-screen .clock[data-grade] {
+  color: var(--grade-light);
+  border-color: color-mix(in srgb, var(--grade-light) 50%, transparent);
+  background: radial-gradient(ellipse, var(--grade-shade), #15100ee6 78%);
+}
+.alchemy-screen .clock[data-grade="perfect"] { --grade-light: #ffe6ac; --grade-shade: #352642; }
+.alchemy-screen .clock[data-grade="perfect"] .digital-digit:nth-child(1) { color: #ff9cac; }
+.alchemy-screen .clock[data-grade="perfect"] .digital-digit:nth-child(2) { color: #ffdc8b; }
+.alchemy-screen .clock[data-grade="perfect"] .digital-digit:nth-child(4) { color: #96ffd5; }
+.alchemy-screen .clock[data-grade="perfect"] .digital-digit:nth-child(5) { color: #b5b6ff; }
+@media (prefers-reduced-motion: no-preference) {
+  .alchemy-screen .clock[data-grade="perfect"] .digital-time > * { animation: alchemy-perfect-color-flow 1.12s linear infinite; }
+  .alchemy-screen .clock[data-grade="perfect"] .digital-time > :nth-child(2) { animation-delay: -.2s; }
+  .alchemy-screen .clock[data-grade="perfect"] .digital-time > :nth-child(3) { animation-delay: -.4s; }
+  .alchemy-screen .clock[data-grade="perfect"] .digital-time > :nth-child(4) { animation-delay: -.6s; }
+  .alchemy-screen .clock[data-grade="perfect"] .digital-time > :nth-child(5) { animation-delay: -.8s; }
+}
+@keyframes alchemy-perfect-color-flow {
+  0%, 100% { color: #ff9cac; }
+  17% { color: #ffdc8b; }
+  34% { color: #c7f797; }
+  51% { color: #96ffe1; }
+  68% { color: #9acfff; }
+  85% { color: #d6a8ff; }
+}
+.alchemy-screen .clock[data-grade="green"] { --grade-light: #9df2b0; --grade-shade: #163c2b; }
+.alchemy-screen .clock[data-grade="yellow"] { --grade-light: #ffe27d; --grade-shade: #45321c; }
+.alchemy-screen .clock[data-grade="red"] { --grade-light: #ff9290; --grade-shade: #4c2426; }
+.alchemy-screen .digital-time { display: flex; align-items: flex-end; gap: .105em; filter: drop-shadow(0 0 .085em currentColor); }
+.alchemy-screen .digital-digit { position: relative; width: .55em; height: 1em; }
+.alchemy-screen .digital-point, .alchemy-screen .digital-colon::before, .alchemy-screen .digital-colon::after { width: .085em; height: .085em; border-radius: 22%; background: currentColor; }
+.alchemy-screen .digital-colon { position: relative; width: .085em; height: 1em; }
+.alchemy-screen .digital-colon::before, .alchemy-screen .digital-colon::after { content: ''; position: absolute; left: 0; }
+.alchemy-screen .digital-colon::before { top: 33%; }
+.alchemy-screen .digital-colon::after { bottom: 33%; }
+.alchemy-screen .seg { position: absolute; display: block; background: currentColor; opacity: .065; }
+.alchemy-screen .seg.lit { opacity: 1; }
+.alchemy-screen .seg-a, .alchemy-screen .seg-d, .alchemy-screen .seg-g { left: 14%; width: 72%; height: 8%; clip-path: polygon(0 50%, 11% 0, 89% 0, 100% 50%, 89% 100%, 11% 100%); }
+.alchemy-screen .seg-a { top: 0; }
+.alchemy-screen .seg-g { top: 46%; }
+.alchemy-screen .seg-d { bottom: 0; }
+.alchemy-screen .seg-b, .alchemy-screen .seg-c, .alchemy-screen .seg-e, .alchemy-screen .seg-f { width: 14%; height: 43%; clip-path: polygon(50% 0, 100% 13%, 100% 87%, 50% 100%, 0 87%, 0 13%); }
+.alchemy-screen .seg-b, .alchemy-screen .seg-f { top: 4%; }
+.alchemy-screen .seg-c, .alchemy-screen .seg-e { bottom: 4%; }
+.alchemy-screen .seg-b, .alchemy-screen .seg-c { right: 0; }
+.alchemy-screen .seg-e, .alchemy-screen .seg-f { left: 0; }
+.alchemy-screen .combat-plate { margin-top: 1.25cqw; }
+.alchemy-screen .combat-plate.attacker { grid-column: 3; }
+.alchemy-screen .combat-plate.attacker img { transform: scaleX(-1); }
+.alchemy-screen .defender .combat-role { grid-column: 1; grid-row: 1; }
+.alchemy-screen .attacker .combat-role { grid-column: 3; grid-row: 1; }
+.alchemy-screen .combat-inscription strong { grid-column: 2; grid-row: 1; }
+.alchemy-screen .combat-inscription {
+  top: 50%; width: 82%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); align-items: center; justify-items: center;
+  color: #fff; font-size: 7.8cqw; line-height: 1;
+  text-shadow: 0 1px 3px #090605, 0 0 7px #090605;
+}
+.alchemy-screen .combat-inscription strong { color: #4f80e8; font: 700 12.5cqw/1 "Folio Title", "Folio WenKai", serif; }
+.alchemy-screen .attacker strong { color: #3cc06c; }
+.alchemy-screen .combat-role {
+  --role-line: #8e8980;
+  --role-glow: #57534a5c;
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: .48em;
+  min-height: 12cqw;
+  color: #fff;
+  font: 700 6.65cqw/1 "Folio WenKai", serif;
+  text-shadow: 0 1px 2px #140f0b;
+}
+.alchemy-screen .combat-role::before,
+.alchemy-screen .combat-role::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+}
+.alchemy-screen .combat-role::before {
+  background: linear-gradient(90deg, transparent, var(--role-line) 19% 81%, transparent) center bottom / 100% 1px no-repeat;
+}
+.alchemy-screen .combat-role::after {
+  background: radial-gradient(ellipse at 50% 90%, var(--role-glow), transparent 73%);
+}
+.alchemy-screen .combat-role.is-player {
+  --role-line: #d9aa6b;
+  --role-glow: #94603e8f;
+  color: #ffdfab;
+  text-shadow: 0 1px 2px #20120c, 0 0 .45em #432017;
+}
+.alchemy-screen .kiln-stage:has(.station:first-of-type.active) .defender img,
+.alchemy-screen .kiln-stage:has(.station.active + .arena-hud) .attacker img { filter: drop-shadow(0 0 4px #daa3618a); }
+.alchemy-screen .station > * { position: absolute; left: var(--station-x); display: block; height: auto; }
+.alchemy-screen .station canvas, .alchemy-screen .rock-support { pointer-events: none; }
+/* Keep the sprite feet, fire root and rock ledges at their arena preview anchors. */
+.alchemy-screen .cauldron { z-index: 2; top: 79.9%; width: 36.6633%; transform: translate(-50%, -94.140625%); }
+.alchemy-screen .kiln-fire { z-index: 0; top: 79.3%; width: 31.6404%; transform: translate(-50%, -93.9453125%); }
+.alchemy-screen .rock-support { z-index: 1; top: 89%; width: 30.2%; transform: translate(-50%, -100%); }
+.alchemy-screen .station-controls { position: absolute; z-index: 4; left: 50%; bottom: 2.2%; transform: translateX(-50%); text-align: center; }
+.alchemy-screen .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.alchemy-screen .primary {
+  --button-metal: #b59160; --button-glow: #d6af7060;
+  position: relative; min-width: min(160px, 100%); min-height: 48px; max-width: 100%; padding: 8px 25px;
+  border: 1px solid var(--button-metal); border-radius: 7px;
+  color: #fff0cc; background: linear-gradient(175deg, #3c2d21, #1d1714 68%, #312418);
+  box-shadow: inset 0 0 0 3px #1a1412, inset 0 0 0 4px var(--button-glow), 0 4px 0 #100c0a;
+  font-size: clamp(16px, 2vw, 22px); font-weight: 700; letter-spacing: .10em; touch-action: manipulation;
+}
+.alchemy-screen .primary::before, .alchemy-screen .primary::after { content: ''; position: absolute; top: 50%; width: 5px; height: 5px; background: var(--button-metal); transform: translateY(-50%) rotate(45deg); }
+.alchemy-screen .primary::before { left: 10px; }
+.alchemy-screen .primary::after { right: 10px; }
+.alchemy-screen .kiln-action {
+  display: grid;
+  place-items: center;
+  width: clamp(192px, 18cqw, 320px);
+  min-height: 52px;
+  aspect-ratio: 2168 / 462;
+  padding: 0 8% 3%;
+  border: 0;
+  border-radius: .45em;
+  background: transparent url("/art/alchemy-contest/kiln-open-button.webp") center / 100% auto no-repeat;
+  color: #ffe3a7;
+  font: 700 clamp(19px, 2.1cqw, 35px)/1 "Folio Title", "Folio WenKai", serif;
+  text-shadow: 0 2px 3px #140b07, 0 0 .38em #250e06;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: filter 130ms ease-out, transform 130ms ease-out;
+}
+.alchemy-screen .kiln-action[data-action="open"] { letter-spacing: .14em; text-indent: .14em; }
+.alchemy-screen .kiln-action:hover:not(:disabled) { filter: brightness(1.2) drop-shadow(0 0 7px #b96133a3); }
+.alchemy-screen .kiln-action:active:not(:disabled) { transform: translateY(2px); }
+.alchemy-screen .kiln-action[data-action="wait"] { font-size: clamp(16px, 1.35cqw, 24px); filter: saturate(.65); }
+.alchemy-screen .primary:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 0 0 3px #1a1412, inset 0 0 0 4px var(--button-glow), 0 2px 0 #100c0a; }
+.alchemy-screen .result {
+  width: min(880px, calc(100% - 20px));
+  max-height: calc(100dvh - 20px);
+  overflow: auto;
+  padding: 0;
+  border: 0;
+  color: #f3dfc2;
+  background: transparent;
+}
+.alchemy-screen .result::backdrop { background: #100b08bd; }
+.alchemy-screen .kiln-stage:has(.result[open]) .station-controls { visibility: hidden; }
+.alchemy-screen .result-panel {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: clamp(12px, 1.9vw, 21px);
+  padding: clamp(81px, 10vw, 124px) clamp(22px, 6vw, 70px) clamp(28px, 4vw, 48px);
+}
+.alchemy-screen .result-art {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.alchemy-screen .result-heading {
+  display: grid;
+  grid-template-columns: minmax(0,.91fr) minmax(0,1.09fr);
+  align-items: stretch;
+  min-height: clamp(105px, 13.8vw, 185px);
+  padding-inline: clamp(6px,2vw,24px);
+  background: radial-gradient(ellipse at 76% 79%, #a7723626, transparent 62%);
+}
+.alchemy-screen .result-heading-copy { align-self: center; z-index: 1; text-align: left; }
+.alchemy-screen .result-portraits { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.alchemy-screen .result-portrait {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 0 71%,transparent 99%);
+}
+.alchemy-screen .result-portrait img {
+  position: absolute;
+  left: 50%;
+  top: 3%;
+  transform: translateX(-50%);
+  width: 119%;
+  max-width: 218px;
+  height: auto;
+  filter: saturate(.76);
+}
+.alchemy-screen .result-portrait[data-side="attacker"] img { transform: translateX(-50%) scaleX(-1); }
+.alchemy-screen .result[data-winner="defender"] .result-portrait[data-side="defender"],
+.alchemy-screen .result[data-winner="attacker"] .result-portrait[data-side="attacker"] {
+  background: radial-gradient(ellipse at 50% 69%, #ba7d3d69, transparent 68%);
+}
+.alchemy-screen .result[data-winner="defender"] .result-portrait[data-side="defender"] img,
+.alchemy-screen .result[data-winner="attacker"] .result-portrait[data-side="attacker"] img {
+  filter: drop-shadow(0 0 10px #b8865070);
+}
+.alchemy-screen .result-heading h2 {
+  margin: 0;
+  color: #ffe1a2;
+  font: 700 clamp(27px, 5.3vw, 61px)/1.1 "Folio Title", "Folio WenKai", serif;
+  text-shadow: 0 2px 3px #190e07;
+  white-space: nowrap;
+}
+.alchemy-screen .result-outcome {
+  margin-inline-start: .4em;
+  color: #e0b482;
+  font: 700 .42em/1.25 "Folio WenKai", serif;
+  letter-spacing: .13em;
+}
+.alchemy-screen .result-target-line {
+  width: fit-content;
+  min-width: min(88%, 145px);
+  margin: .8em 0 0;
+  padding-top: .45em;
+  color: #dcb891;
+  font-size: clamp(12px, 1.7vw, 19px);
+  background: linear-gradient(90deg,#d5a05aaf,transparent) left top / 100% 1px no-repeat;
+  white-space: nowrap;
+}
+.alchemy-screen .result-heading strong { color: #fff1cc; font-variant-numeric: tabular-nums; }
+.alchemy-screen .result-close {
+  position: absolute;
+  top: 18%;
+  right: 5%;
+  z-index: 2;
+  width: 36px;
+  min-height: 36px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  color: #f4d8a6;
+  background: radial-gradient(circle, #443021, #231a15 76%);
+  font-size: 24px;
+}
+.alchemy-screen .result-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: clamp(11px, 1.6vw, 16px);
+  font-variant-numeric: tabular-nums;
+}
+.alchemy-screen .result-table thead { border-bottom: 1px solid #a985597e; }
+.alchemy-screen .result-table thead td { width: 25%; }
+.alchemy-screen .result-table th, .alchemy-screen .result-table td { padding: .38em .3em; }
+.alchemy-screen .result-table thead th {
+  font: 700 clamp(16px, 2.45vw, 27px)/1.15 "Folio Title", "Folio WenKai", serif;
+}
+.alchemy-screen .result-table tbody tr { border-bottom: 1px solid #98714b3d; }
+.alchemy-screen .result-table tbody tr:last-child { border-bottom-color: #98714b7a; }
+.alchemy-screen .result-table tbody th { color: #deb995; text-align: left; font-weight: 400; }
+.alchemy-screen .result-table tbody td { color: #f8e9d0; text-align: center; white-space: nowrap; }
+.alchemy-screen .result-table .defender-name { color: #aecaff; }
+.alchemy-screen .result-table .attacker-name { color: #9bdbad; }
+.alchemy-screen .result-table .result-score td {
+  padding-block: .17em .24em;
+  color: #f3ddba;
+  font-size: clamp(19px, 3.4vw, 37px);
+  line-height: 1.12;
+}
+.alchemy-screen .result-table .result-score .winner {
+  color: #ffd18d;
+  background: radial-gradient(ellipse at 50% 100%, #9763323a, transparent 73%);
+}
+.alchemy-screen .result-panel .primary {
+  justify-self: center;
+  width: clamp(157px, 19vw, 205px);
+  min-height: 48px;
+  padding: 0 .9em .1em;
+  border: 0;
+  background: url("/art/alchemy-contest/kiln-open-button.webp") center / 100% 100% no-repeat;
+  box-shadow: none;
+  color: #ffe2ac;
+  text-shadow: 0 1px 4px #2b130d;
+}
+.alchemy-screen .result-panel .primary::before, .alchemy-screen .result-panel .primary::after { display: none; }
+.alchemy-screen .result-panel .primary:hover { filter: brightness(1.18); }
+.alchemy-screen .result-panel .primary:active { box-shadow: none; }
+@media (max-width: 480px) {
+  .alchemy-screen .result-close { right: 6%; width: 30px; min-height: 30px; }
+  .alchemy-screen .result-heading { grid-template-columns: minmax(0,.95fr) minmax(0,1.05fr); }
+  .alchemy-screen .result-portrait img { width: 145%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .alchemy-screen .result[open]::backdrop { animation: alchemy-result-veil 260ms ease-out both; }
+  .alchemy-screen .result[open] .result-art { animation: alchemy-result-plaque 510ms cubic-bezier(.18,.78,.28,1.17) both; }
+  .alchemy-screen .result[open] .result-heading { animation: alchemy-result-content 380ms 165ms ease-out both; }
+  .alchemy-screen .result[open] .result-portrait { animation: alchemy-result-portrait 555ms 180ms ease-out both; }
+  .alchemy-screen .result[open] .result-table { animation: alchemy-result-content 360ms 250ms ease-out both; }
+  .alchemy-screen .result[open] .primary, .alchemy-screen .result[open] .result-close { animation: alchemy-result-content 300ms 410ms ease-out both; }
+}
+@keyframes alchemy-result-veil { from { opacity: 0; } }
+@keyframes alchemy-result-plaque {
+  from { opacity: 0; transform: translateY(24px) scale(.92); filter: brightness(1.9); }
+  60% { opacity: 1; }
+}
+@keyframes alchemy-result-portrait { from { opacity: 0; transform: translateY(13px) scale(.97); } }
+@keyframes alchemy-result-content { from { opacity: 0; transform: translateY(9px); } }
+@media (max-width: 500px) {
+  .alchemy-screen .arena-hud { inset-inline: 1%; grid-template-columns: 29% 34% 29%; }
+  .alchemy-screen .primary { min-height: 44px; padding-inline: 21px; }
+}
+@media (max-aspect-ratio: 3/2) {
+  .alchemy-screen .kiln-stage { background-image: linear-gradient(#17120da0, #15100c70), url("/art/alchemy-contest/rift.webp"); }
+  .alchemy-screen .arena-background { mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); }
+}
+@media (max-aspect-ratio: 1/1) {
+  .alchemy-screen .station-controls { bottom: -28px; }
+}
+
+.alchemy-screen .arena-view:has(.opening-banner:not([hidden]), .round-countdown:not([hidden]))::after {
+  content: '';
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  background: #100a0850;
+  pointer-events: none;
+}
+.alchemy-screen .arena-view:has(.opening-banner:not([hidden])) .timer { visibility: hidden; }
+.alchemy-screen .opening-banner {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 50%;
+  width: min(94%, 1440px);
+  transform: translate(-50%, -50%);
+  container-type: inline-size;
+  aspect-ratio: 2106 / 379;
+  filter: drop-shadow(0 12px 22px #100703a8);
+}
+.alchemy-screen .opening-board {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  clip-path: inset(0 50%);
+  transition: clip-path 240ms cubic-bezier(.18, .7, .32, 1);
+}
+.alchemy-screen .opening-banner.is-readable .opening-board { clip-path: inset(0); }
+.alchemy-screen #alchemy-opening-art { position: absolute; bottom: -59%; left: 4%; width: 92%; height: auto; pointer-events: none; }
+.alchemy-screen #alchemy-opening-embers {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  width: 112%;
+  height: auto;
+  transform: translate(-50%,-50%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.alchemy-screen .opening-banner.is-leaving { opacity: 0; transition: opacity 260ms ease-in; }
+.alchemy-screen .opening-content {
+  position: absolute;
+  inset: 7% 10% 12%;
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr;
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+.alchemy-screen .opening-banner.is-readable :is(.opening-content, .opening-match) { opacity: 1; }
+.alchemy-screen #alchemy-opening-title {
+  z-index: 1;
+  grid-area: 1 / 2;
+  align-self: center;
+  justify-self: center;
+  margin: 0;
+  padding-inline-start: .06em;
+  color: #ffe1a3;
+  font: 700 7.1cqw/1.05 "Folio Title", "Folio WenKai", serif;
+  letter-spacing: .06em;
+  text-shadow: 0 2px 2px #170d0a, 0 0 12px #170d0a;
+  white-space: nowrap;
+}
+.alchemy-screen .opening-match {
+  z-index: 1;
+  position: absolute;
+  inset: 116% 19% auto;
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr;
+  align-items: center;
+  justify-items: center;
+  font-size: 2.65cqw;
+  line-height: 1.05;
+  text-shadow: 0 1px 2px #100806, 0 0 .75em #100806;
+}
+.alchemy-screen .opening-match span { color: #ffdda5; font-size: 1.32em; line-height: .8; font-weight: 700; text-shadow: 0 1px 3px #180804, 0 0 4px #180804, 0 0 5px #180804; }
+.alchemy-screen .opening-match strong:first-child { color: #aecaff; }
+.alchemy-screen .opening-match strong:last-child { color: #9bdbad; }
+.alchemy-screen .opening-portrait {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 0 72%, transparent 100%);
+}
+.alchemy-screen .opening-portrait--defender { grid-area: 1 / 1; }
+.alchemy-screen .opening-portrait--attacker { grid-area: 1 / 3; }
+.alchemy-screen .opening-portrait img {
+  position: absolute;
+  top: -2%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 98%;
+  height: auto;
+  filter: drop-shadow(0 0 .4cqw #060404);
+}
+.alchemy-screen .opening-portrait--attacker img { transform: translateX(-50%) scaleX(-1); }
+.alchemy-screen .round-countdown {
+  position: absolute;
+  z-index: 5;
+  inset: 50% auto auto 50%;
+  width: clamp(112px, 20cqw, 300px);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.alchemy-screen .round-countdown canvas { display: block; width: 100%; height: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .alchemy-screen .opening-banner.is-readable .opening-portrait--defender { --entry-x: -6cqw; }
+  .alchemy-screen .opening-banner.is-readable .opening-portrait--attacker { --entry-x: 6cqw; }
+  .alchemy-screen .opening-banner.is-readable .opening-portrait { animation: alchemy-opening-portrait 570ms cubic-bezier(.16,.7,.3,1.14) both; }
+  .alchemy-screen .opening-banner.is-readable #alchemy-opening-title { animation: alchemy-opening-title 530ms 75ms cubic-bezier(.17,.76,.35,1) both; }
+  .alchemy-screen .opening-banner.is-readable .opening-match { transition-delay: 285ms; }
+}
+@keyframes alchemy-opening-portrait {
+  from { opacity: 0; transform: translateX(var(--entry-x)); }
+}
+@keyframes alchemy-opening-title {
+  from { opacity: 0; transform: scale(1.19); clip-path: inset(0 49%); filter: brightness(1.8); }
+  55% { opacity: 1; clip-path: inset(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .alchemy-screen .opening-content, .alchemy-screen .opening-match, .alchemy-screen .opening-board, .alchemy-screen .kiln-action { transition: none; }
+}

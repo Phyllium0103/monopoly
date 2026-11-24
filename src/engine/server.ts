@@ -1,6 +1,7 @@
 import type { GameState, LordId } from '../game/types';
 import { createGameState } from '../game/GameState';
 import { eliminate } from '../systems/CitySystem';
+import { talismanStroke } from '../systems/TalismanSystem';
 import { LORD_IDS } from '../faction/Faction';
 import { Engine } from './Engine';
 import { defaultAnswer, type Prompt } from './prompts';
@@ -30,6 +31,7 @@ export interface GameRecord {
   snapshot: GameState;
   /** 本次迴圈已收到的回答 */
   answers: unknown[];
+  craftAnswers?: Partial<Record<LordId, unknown>>;
   /** 本次迴圈中途改由電腦代打：主公 → 從第幾個回答開始 */
   autoFrom: Partial<Record<LordId, number>>;
   /** 下次迴圈開始時交還玩家操作的主公 */
@@ -41,6 +43,7 @@ export interface Pending {
   lord: LordId;
   seq: string;
   prompt: Prompt;
+  parallel?: Pending[];
 }
 
 export interface StepResult {
@@ -127,6 +130,7 @@ export async function advance(input: GameRecord): Promise<StepResult> {
     }
     record.snapshot = clone(r.state);
     record.answers = [];
+    delete record.craftAnswers;
     record.autoFrom = {};
     record.reclaim = [];
     record.iteration++;
@@ -156,6 +160,30 @@ async function runIteration(record: GameRecord): Promise<IterationResult> {
     view,
     multiplayer: true,
     isAuto,
+    sendCraftMinigame: requests => {
+      const replay = answers[consumed] as { craft?: Partial<Record<LordId, unknown>> } | null | undefined;
+      if (replay?.craft) {
+        consumed++;
+        if (consumed === answers.length) view.live = true;
+        return Promise.resolve(replay.craft);
+      }
+      const recorded = record.craftAnswers ?? {};
+      const waiting = requests.flatMap((request, index) =>
+        request.human && !Object.hasOwn(recorded, request.lord)
+          ? [{ lord: request.lord, prompt: clone(request.prompt), seq: record.iteration+':'+consumed+':'+index }]
+          : []);
+      if (!waiting.length) {
+        if (record.craftAnswers) {
+          answers.push({ craft: recorded });
+          consumed++;
+          delete record.craftAnswers;
+        }
+        return Promise.resolve(recorded);
+      }
+      pending = { ...waiting[0], ...(waiting.length > 1 && { parallel: waiting.slice(1) }) };
+      signal();
+      return new Promise(() => {});
+    },
     send: (lord, prompt) => {
       // 通知視窗不需要等待回答：記錄成事件給該玩家看
       if (prompt.kind === 'message') {
@@ -192,9 +220,13 @@ async function runIteration(record: GameRecord): Promise<IterationResult> {
 
 /** 玩家回答目前的抉擇；seq 不符代表回答已過時 */
 export function answer(record: GameRecord, pending: Pending | null, lord: LordId, seq: string, value: unknown): GameRecord {
-  if (!pending || pending.lord !== lord || pending.seq !== seq) throw new Error('STALE_ANSWER');
+  const request = pending && [pending, ...(pending.parallel ?? [])].find(p => p.lord === lord && p.seq === seq);
+  if (!request) throw new Error('STALE_ANSWER');
   const next = clone(record);
-  next.answers.push(value === undefined ? null : value);
+  if (request.prompt.kind === 'alchemy' || request.prompt.kind === 'talisman') {
+    next.craftAnswers ??= {};
+    next.craftAnswers[lord] = request.prompt.kind === 'talisman' ? talismanStroke(value) : value ?? null;
+  } else next.answers.push(value ?? null);
   return next;
 }
 

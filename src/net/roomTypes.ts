@@ -1,5 +1,4 @@
 import type { GameState, LordId } from '../game/types';
-import type { Prompt } from '../engine/prompts';
 import type { ViewEvent } from '../engine/view';
 
 /** 房間（房號即房間 id） */
@@ -29,7 +28,7 @@ export interface Member {
 export interface GamePublic {
   version: number;
   state: GameState;
-  pending: { lord: LordId; seq: string; prompt: Prompt; selectionIndex?: number } | null;
+  pending: (import('../engine/server').Pending & { selectionIndex?: number }) | null;
   over: boolean;
   paused: boolean;
 }

@@ -1,3 +1,5 @@
+import { alchemyComputerTime, alchemyTarget, alchemyTrial, alchemyVerdict, ALCHEMY_LIMIT_MS, type AlchemyRound } from '../systems/AlchemySystem';
+import { talismanModel, talismanMotif, talismanTrial, type TalismanRound } from '../systems/TalismanSystem';
 import { enterRelic, advanceRelic, leaveRelic } from '../systems/RelicSystem';
 import { bagItems, bagHasRoom, sortBagItems, moveBagItem, receiveEquipment, resolveEquipmentReward, type EquipmentOverflowSelection } from '../systems/EquipmentInventory';
 import { breakthroughPerson, breakthroughStats, generalHoverTable } from '../ui/GeneralInfo';
@@ -29,7 +31,7 @@ import { talentNode, canLearnTalent, canRefundTalent, canResetTalents, ensureTal
 import { ELEMENT_NAMES, ITEM_DEFS, STAT_NAMES } from '../data/items';
 import { GARRISON_STRENGTH, MIN_GARRISON, canOccupy, cityIncome, citySaleValue, eliminate, recruitCost, veinStones, garrisonPower, occupy, occupyCost, pay, sellCity, sellGeneral, toll, visitingToll } from '../systems/CitySystem';
 import { generalSaleValue, boltRange, attack, battleExp, breakChance, canAttemptBreak, craft, defense, transferArmor, equipTechnique, abolish, inBottleneck, maxHp, maxStamina, needsTribulation, power, tribulation } from '../systems/GeneralSystem';
-import { BATTLE_NAMES, CONTEST_SOLDIERS, Duel, SIEGE_START_ROUND, SURRENDER_HP, WOUNDED_HP, WOUNDED_REDUCE, canDuel, craftContest, siege, siegeAllowed, siegeAttack, type BattleKind, type DuelEvent, type Side } from '../systems/BattleSystem';
+import { BATTLE_NAMES, CONTEST_SOLDIERS, Duel, SIEGE_START_ROUND, SURRENDER_HP, WOUNDED_HP, WOUNDED_REDUCE, canDuel, craftContest, settleCraftContest, siege, siegeAllowed, siegeAttack, type BattleKind, type DuelEvent, type Side } from '../systems/BattleSystem';
 import { chooseCategorizedItem } from '../ui/ItemUI';
 import { aptTag, generalBlock, generalBrief, realmTag, statCells, vitalBars, itemTargetInfo, itemUserInfo, sortUsers } from '../ui/GeneralInfo';
 import { canUse, consumeItem, def, nameOf, useInDuel, usableIn, usePreroll, hostileItemTargets, type PrerollTarget } from '../systems/ItemSystem';
@@ -40,7 +42,7 @@ import { aiRecruitmentAmount, aiDefender, aiEnemyCity, aiManageSect, aiOccupy, a
 import { enterFork, nextMovementTile, wheelDirection } from '../systems/MovementSystem';
 import { rollRoadEvent } from '../systems/RoadEvents';
 import { EVENT_INTERVAL, IMMORTAL_INTERVAL, TOURNAMENT_INTERVAL, eventDef, aiBid, applyWorldEvent, auctionLot, banditToll, pickWorldEvent, resolveAuction, tickWorldEvents } from '../systems/EventSystem';
-import { Ask, type DuelAction, type DuelPickPrompt, type PrerollAction, type Prompt, type RosterAction, type Sender, type ShopAction } from './prompts';
+import { Ask, type AlchemyPrompt, type CraftMinigameRequest, type TalismanPrompt, type DuelAction, type DuelPickPrompt, type PrerollAction, type Prompt, type RosterAction, type Sender, type ShopAction } from './prompts';
 import type { EngineView } from './view';
 import { duelSnapshot } from './snapshots';
 import { academyAt, beginTraining, trainBatch, trainingGenerals, TRAINING_COURSES, type AcademyKind, type TrainingAssignment } from '../systems/TrainingSystem';
@@ -58,6 +60,7 @@ export interface EnginePorts {
   view: EngineView;
   /** 向某位主公提出抉擇 */
   send: Sender;
+  sendCraftMinigame?: (requests: readonly CraftMinigameRequest[]) => Promise<Readonly<Partial<Record<LordId, unknown>>>>;
   /** 託管或交由電腦代打的主公：由電腦決定 */
   isAuto(lord: LordId): boolean;
   /** 多人模式：沒有「破產後直接結算」等單機專屬流程 */
@@ -824,6 +827,69 @@ export class Engine {
 
   // ───────────────────────── 戰鬥 ─────────────────────────
 
+  private async runAlchemy(attacker: Lord, city: City, defender: Lord, a: General, b: General, involved: boolean): Promise<boolean | 'draw'> {
+    const round: AlchemyRound = {
+      targetMs: alchemyTarget(),
+      attacker: { generalId: a.id, lord: attacker.id, skill: craft(a, 'alchemy') },
+      defender: { generalId: b.id, lord: defender.id, skill: craft(b, 'alchemy') },
+    };
+    const answers = await this.requestCraftMinigame(attacker, defender, { kind: 'alchemy', round });
+    if (this.stopped) return false;
+    const time = (value: unknown, skill: number) =>
+      typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= ALCHEMY_LIMIT_MS
+        ? value : alchemyComputerTime(round.targetMs, skill);
+    const attack = alchemyTrial(time(answers[attacker.id], round.attacker.skill), round.targetMs, round.attacker.skill);
+    const defense = alchemyTrial(time(answers[defender.id], round.defender.skill), round.targetMs, round.defender.skill);
+    const winner = alchemyVerdict(attack, defense);
+    if (involved) await this.view.alchemyResult({ round, attack, defense, winner });
+    return this.finishCraftMinigame('alchemy', attacker, city, a, b, attack.score, defense.score, winner, involved);
+  }
+
+  private async runTalisman(attacker: Lord, city: City, defender: Lord, a: General, b: General, involved: boolean): Promise<boolean | 'draw'> {
+    const round: TalismanRound = {
+      motif: talismanMotif(),
+      attacker: { generalId: a.id, lord: attacker.id, skill: craft(a, 'talisman') },
+      defender: { generalId: b.id, lord: defender.id, skill: craft(b, 'talisman') },
+    };
+    const answers = await this.requestCraftMinigame(attacker, defender, { kind: 'talisman', round });
+    if (this.stopped) return false;
+    const model = talismanModel(round.motif);
+    const attack = talismanTrial(model, round.attacker.skill, answers[attacker.id]);
+    const defense = talismanTrial(model, round.defender.skill, answers[defender.id]);
+    const aScore = attack.result.total;
+    const bScore = defense.result.total;
+    const winner = aScore === bScore ? 'draw' : aScore > bScore ? 'a' : 'b';
+    if (involved) await this.view.talismanResult({ round, attack, defense, winner });
+    return this.finishCraftMinigame('talisman', attacker, city, a, b, aScore, bScore, winner, involved);
+  }
+
+  private async requestCraftMinigame(attacker: Lord, defender: Lord, game: Pick<AlchemyPrompt, 'kind' | 'round'> | Pick<TalismanPrompt, 'kind' | 'round'>): Promise<Readonly<Partial<Record<LordId, unknown>>>> {
+    const attackHuman = this.human(attacker);
+    const defenseHuman = this.human(defender);
+    const requests: CraftMinigameRequest[] = [
+      { lord: attacker.id, human: attackHuman, prompt: { ...game, side: 'a', opponentComputer: !defenseHuman } },
+      { lord: defender.id, human: defenseHuman, prompt: { ...game, side: 'b', opponentComputer: !attackHuman } },
+    ];
+    if (this.ports.sendCraftMinigame) return this.ports.sendCraftMinigame(requests);
+    return Object.fromEntries(await Promise.all(requests.filter(r => r.human).map(async r => [r.lord, await this.ports.send(r.lord, r.prompt)])));
+  }
+
+  private finishCraftMinigame(stat: 'alchemy' | 'talisman', attacker: Lord, city: City, a: General, b: General, aScore: number, bScore: number, winner: Side | 'draw', involved: boolean): boolean | 'draw' {
+    if (this.stopped) return false;
+    const scores = `${STAT_NAMES[stat]}比試：${a.name} ${aScore} 分，${b.name} ${bScore} 分。`;
+    if (winner === 'draw') {
+      const aGain = battleExp(a, null);
+      const bGain = battleExp(b, null);
+      this.view.log(scores+'雙方平手，修為 +'+aGain+' / +'+bGain+'，免繳過路費。', involved ? 'info' : 'ai');
+      return 'draw';
+    }
+    const losses = settleCraftContest(stat, aScore, bScore, winner, attacker, city);
+    const gain = battleExp(winner === 'a' ? a : b, winner === 'a' ? b : a);
+    this.view.log(scores+'攻方折兵 '+losses.aLoss+'、守軍折損 '+losses.bLoss+'，勝者修為 +'+gain+'。', involved ? 'info' : 'ai');
+    this.view.syncCities();
+    return winner === 'a';
+  }
+
   /** 回傳攻方是否獲勝；玩家中途取消（還沒開打）回傳 null，由呼叫端回到選擇介面 */
   private async fight(attacker: Lord, city: City, kind: BattleKind, preset: General[]): Promise<boolean | null | 'draw'> {
     const defender = this.state.lords[city.owner as LordId];
@@ -912,6 +978,8 @@ export class Engine {
       this.view.log(`${city.name}守軍不足 ${CONTEST_SOLDIERS}，無法維持鬥法秩序，${atkGen.name}不戰而勝。`, involved ? 'info' : 'ai');
       return true;
     }
+    if (stat === 'alchemy') return this.runAlchemy(attacker, city, defender, atkGen, defGen, involved);
+    if (stat === 'talisman') return this.runTalisman(attacker, city, defender, atkGen, defGen, involved);
     const r = craftContest(atkGen, defGen, stat, attacker, city);
     if (involved) await this.view.contest(r, atkGen.id, attacker.id, defGen.id, defender.id);
     const gain = battleExp(r.winner === 'a' ? atkGen : defGen, r.winner === 'a' ? defGen : atkGen);

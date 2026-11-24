@@ -375,6 +375,8 @@ export class OnlineSession {
     this.game.syncOnlineState(pub.state);
     const me = this.me;
     const myLord = me?.lord_id;
+    const pending = pub.pending;
+    const mine = pending && [pending, ...(pending.parallel ?? [])].find(request => request.lord === myLord);
     if (pub.over) {
       this.game.clearBattlePick();
       this.game.setWaiting('對局已結束');
@@ -382,10 +384,10 @@ export class OnlineSession {
         this.endShown = true;
         void this.game.view.gameOver(pub.state.endReason ?? '對局已結束');
       }
-    } else if (pub.pending && pub.pending.lord === myLord && !me?.ai_control) {
+    } else if (mine && !me?.ai_control) {
       this.game.clearBattlePick();
       this.game.setWaiting(null);
-      if (this.promptSeq !== pub.pending.seq) void this.ask(pub.pending);
+      if (this.promptSeq !== mine.seq) void this.ask(mine);
     } else {
       if (this.promptSeq) {
         // 原本在等自己回答，但已由其他方式結束（例如交由電腦代打）

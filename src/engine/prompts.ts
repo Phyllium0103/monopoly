@@ -24,6 +24,26 @@ export interface CityArrivalPrompt {
   actions: Record<'duel' | 'contest' | 'siege' | 'pay', number>;
 }
 
+export interface AlchemyPrompt {
+  kind: 'alchemy';
+  round: import('../systems/AlchemySystem').AlchemyRound;
+  side: 'a' | 'b';
+  opponentComputer: boolean;
+}
+
+export interface TalismanPrompt {
+  kind: 'talisman';
+  round: import('../systems/TalismanSystem').TalismanRound;
+  side: 'a' | 'b';
+  opponentComputer: boolean;
+}
+
+export interface CraftMinigameRequest {
+  lord: LordId;
+  prompt: AlchemyPrompt | TalismanPrompt;
+  human: boolean;
+}
+
 export interface DuelPickPrompt {
   kind: 'duel-pick';
   battle: 'duel' | import('../game/types').CraftStat;
@@ -70,6 +90,8 @@ export type Prompt =
   | { kind: 'shop'; shop: ShopPromptData }
   | { kind: 'casino' }
   | { kind: 'bid'; lot: { label: string; sub: string; price: number } }
+  | AlchemyPrompt
+  | TalismanPrompt
   | DuelPickPrompt
   | { kind: 'duel'; side: 'a' | 'b'; duel: DuelSnapshot }
   /** 在地圖上點一格；allowCasino 為 false 時不能選乾坤骰閣 */
@@ -132,6 +154,8 @@ export function defaultAnswer(p: Prompt): unknown {
     case 'training': return { type: 'leave' };
     case 'casino': return null;
     case 'bid': return 0;
+    case 'alchemy':
+    case 'talisman': return null;
     case 'duel-pick': return null;
     case 'duel': return 'attack' satisfies DuelAction;
     case 'tile': return null;

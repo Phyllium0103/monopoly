@@ -41,6 +41,8 @@ export interface EngineView {
   restartReport(lord: LordId): void;
   endReport(lord: LordId, round: number): Promise<void>;
   battlePick(lord: LordId, prompt: DuelPickPrompt, index: number, automatic: boolean): Promise<void>;
+  alchemyResult(r: import('../systems/AlchemySystem').AlchemyOutcome): Promise<void>;
+  talismanResult(r: import('../systems/TalismanSystem').TalismanOutcome): Promise<void>;
   contest(r: ContestResult, aGeneral: string, aLord: LordId, bGeneral: string, bLord: LordId): Promise<void>;
   siege(r: SiegeResult, team: string[], attacker: LordId, cityId: string, defenders: string[], defender: LordId): Promise<void>;
   tribulation(generalId: string, owner: LordId, r: TribulationResult, startHp: number, startMax: number): Promise<void>;
@@ -84,6 +86,8 @@ export class RecordingView implements EngineView {
   restartReport(...a: Parameters<EngineView['restartReport']>) { this.push({ t: 'restartReport', a }); }
   async endReport(...a: Parameters<EngineView['endReport']>) { this.push({ t: 'endReport', a }); }
   async battlePick(...a: Parameters<EngineView['battlePick']>) { this.push({ t: 'battlePick', a }); }
+  async alchemyResult(...a: Parameters<EngineView['alchemyResult']>) { this.push({ t: 'alchemyResult', a }); }
+  async talismanResult(...a: Parameters<EngineView['talismanResult']>) { this.push({ t: 'talismanResult', a }); }
   async contest(...a: Parameters<EngineView['contest']>) { this.push({ t: 'contest', a }); }
   async siege(...a: Parameters<EngineView['siege']>) { this.push({ t: 'siege', a }); }
   async tribulation(...a: Parameters<EngineView['tribulation']>) { this.push({ t: 'tribulation', a }); }

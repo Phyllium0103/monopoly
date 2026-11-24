@@ -373,11 +373,14 @@ export function siegeAllowed(round: number): boolean {
   return round >= SIEGE_START_ROUND;
 }
 
-/** 煉丹、煉器、畫符、佈陣：比較能力值（之後會換成小遊戲）。攻方扣隨行士兵，守方扣城池守軍 */
+/** 煉器、佈陣比較能力值；攻方扣隨行士兵，守方扣城池守軍。 */
 export function craftContest(a: General, b: General, stat: CraftStat, attacker: Lord, city: City): ContestResult {
   const aScore = Math.round(craft(a, stat) * (0.85 + Math.random() * 0.3) * (1 + (fx(a).contest ?? 0)));
   const bScore = Math.round(craft(b, stat) * (0.85 + Math.random() * 0.3) * (1 + (fx(b).contest ?? 0)));
-  const winner: Side = aScore > bScore ? 'a' : 'b';
+  return settleCraftContest(stat, aScore, bScore, aScore > bScore ? 'a' : 'b', attacker, city);
+}
+
+export function settleCraftContest(stat: CraftStat, aScore: number, bScore: number, winner: Side, attacker: Lord, city: City): ContestResult {
   const ratio = Math.min(aScore, bScore) / Math.max(aScore, bScore, 1);
   // 勝負越接近，勝方折損越多
   const winnerLoss = Math.round(CONTEST_SOLDIERS * ratio * 0.5);

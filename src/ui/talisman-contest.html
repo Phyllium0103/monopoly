@@ -1,0 +1,87 @@
+<main class="duel" aria-label="落葉承符・畫符比試">
+    <div class="duel-scene">
+      <img class="duel-background" data-art="arena.webp" alt="">
+      <button class="leaf-target defender" data-side="0" type="button" aria-label="開始守方畫符"></button>
+      <button class="leaf-target attacker" data-side="1" type="button" aria-label="開始攻方畫符"></button>
+      <span class="leaf-seal defender" hidden></span>
+      <span class="leaf-seal attacker" hidden></span>
+      <span class="paper-guide defender" aria-hidden="true" hidden></span>
+      <span class="paper-guide attacker" aria-hidden="true" hidden></span>
+    </div>
+    <header class="duel-hud">
+      <div class="combat-plate defender">
+        <img class="combat-art" data-art="side.webp" alt="">
+        <div class="combat-inscription"><span class="combat-role">守方</span><strong data-name="0"></strong></div>
+      </div>
+      <div class="round-motif">
+        <img class="round-motif-art" data-art="topic.webp" alt="">
+        <canvas id="round-symbol" width="200" height="200" aria-hidden="true"></canvas>
+        <strong id="round-name"></strong>
+      </div>
+      <div class="combat-plate attacker">
+        <img class="combat-art" data-art="side.webp" alt="">
+        <div class="combat-inscription"><strong data-name="1"></strong><span class="combat-role">攻方</span></div>
+      </div>
+    </header>
+    <section class="design-intro design-overlay" data-style="5" aria-label="開場動畫" hidden>
+      <div class="intro-board">
+        <img id="intro-art" data-art="opening.webp" alt="">
+        <div class="intro-content">
+          <div class="intro-portrait first"><img data-portrait="0" alt=""></div>
+          <h2>畫符比試</h2>
+          <div class="intro-portrait second"><img data-portrait="1" alt=""></div>
+        </div>
+        <div class="intro-match"><strong class="defense-name" data-name="0"></strong><span>v.s.</span><strong class="attack-name" data-name="1"></strong></div>
+      </div>
+      <canvas id="intro-fx" aria-hidden="true"></canvas>
+    </section>
+    <div class="intro-countdown design-overlay" role="timer" hidden><strong></strong></div>
+    <p class="round-status" id="round-status" aria-live="polite"></p>
+  </main>
+
+  <dialog id="writing-dialog" class="writing-dialog" aria-labelledby="writing-title">
+    <div class="writing-layout">
+      <div class="writing-sheet">
+        <header>
+          <h2 id="writing-title"></h2>
+          <span id="writing-time" role="timer"></span>
+          <div class="writing-track" id="writing-track" role="progressbar" aria-label="剩餘時間" aria-valuemin="0" aria-valuemax="30"><i></i></div>
+        </header>
+        <div class="paper">
+          <img data-art="paper.webp" alt="">
+          <canvas id="duel-writing" width="720" height="1080" aria-label="一筆畫符，鬆手即收符"></canvas>
+        </div>
+      </div>
+      <aside class="talisman-scale">
+        <button type="button" id="close-writing" class="duel-close" aria-label="關閉符紙">×</button>
+        <div class="reference-paper" aria-label="完整符紋範圖">
+          <img data-art="paper.webp" alt="">
+          <canvas id="side-symbol" width="720" height="1080" aria-hidden="true"></canvas>
+        </div>
+        <small id="writing-tier"></small>
+      </aside>
+    </div>
+  </dialog>
+
+  <dialog id="duel-result" class="duel-result design-result" aria-labelledby="finish-title">
+    <div class="design-result-panel">
+      <img id="result-art" data-art="result.webp" alt="">
+      <button type="button" id="duel-result-close" class="close-preview" aria-label="關閉結算">×</button>
+      <header class="outcome-heading">
+        <div class="outcome-copy"><h2 id="finish-title"></h2><p>題目 <strong id="duel-result-motif"></strong></p></div>
+        <div class="outcome-portraits">
+          <figure><img data-portrait="0" alt=""></figure>
+          <figure><img data-portrait="1" alt=""></figure>
+        </div>
+      </header>
+      <div class="outcome-ink" aria-label="雙方收符筆跡">
+        <figure><div id="defender-ink" class="ink-paper"></div><figcaption data-name="0"></figcaption></figure>
+        <figure><div id="attacker-ink" class="ink-paper"></div><figcaption data-name="1"></figcaption></figure>
+      </div>
+      <table aria-label="雙方畫符成績">
+        <thead><tr><td></td><th class="defense-name" scope="col" data-name="0"></th><th class="attack-name" scope="col" data-name="1"></th></tr></thead>
+        <tbody id="duel-reports"></tbody>
+      </table>
+      <button type="button" class="return-preview" id="duel-continue">繼續</button>
+    </div>
+  </dialog>
